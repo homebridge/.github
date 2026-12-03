@@ -35,9 +35,18 @@ name: NPM Release
 #     release:
 #       if: ${{ github.repository == 'homebridge/your-package' }}
 #       uses: homebridge/.github/.github/workflows/npm-release.yml@latest
+#       # Optional: link a testing guide from beta and alpha pre-release notes
+#       # with:
+#       #   testing_url: https://github.com/homebridge/your-package/wiki/How-To-Test-Upcoming-Changes
 
 on:
   workflow_call:
+    inputs:
+      testing_url:
+        description: 'Optional link to a "how to test" page, added to the Testing section of beta and alpha pre-release notes.'
+        required: false
+        type: string
+        default: ''
 
 jobs:
   determine:
@@ -179,9 +188,14 @@ jobs:
         env:
           VERSION: ${{ needs.publish.outputs.npm_version }}
           RELEASE_TYPE: ${{ needs.determine.outputs.release_type }}
+          TESTING_URL: ${{ inputs.testing_url }}
         run: |
+          TESTING_ARGS=()
+          if [[ -n "$TESTING_URL" ]]; then
+            TESTING_ARGS=(--testing-url "$TESTING_URL")
+          fi
           if ! { wget -q https://raw.githubusercontent.com/homebridge/.github/latest/.github/scripts/generate-prerelease-notes.mjs -O "$RUNNER_TEMP/generate-prerelease-notes.mjs" \
-            && node "$RUNNER_TEMP/generate-prerelease-notes.mjs" --version "$VERSION" --type "$RELEASE_TYPE" --output prerelease-notes.md; }; then
+            && node "$RUNNER_TEMP/generate-prerelease-notes.mjs" --version "$VERSION" --type "$RELEASE_TYPE" --output prerelease-notes.md "${TESTING_ARGS[@]}"; }; then
             echo "::warning::Could not generate pre-release notes, using the version only"
             echo "v$VERSION" > prerelease-notes.md
           fi
